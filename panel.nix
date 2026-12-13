@@ -1,8 +1,8 @@
-# For plasma-manager users. Add Orbit without recreating any existing panels.
+# For plasma-manager users. Add AI Usage Monitor without recreating any existing panels.
 {
   imports = [ ./default.nix ];
 
-  programs.plasma.startup.startupScript.orbit = {
+  programs.plasma.startup.startupScript.aiUsageMonitor = {
     priority = 4;
     text = ''
       qdbus org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
@@ -13,8 +13,8 @@
                                w.type === "org.kde.plasma.taskmanager")) return;
           const before = widgets.find(w => w.type === "org.kde.plasma.kimpanel") ||
                          widgets.find(w => w.type === "org.kde.plasma.systemtray");
-          const orbit = panel.addWidget("dev.sandyman.aiusage");
-          if (before && orbit) orbit.index = before.index;
+          const monitor = panel.addWidget("dev.sandyman.aiusage");
+          if (before && monitor) monitor.index = before.index;
         });
       '
     '';

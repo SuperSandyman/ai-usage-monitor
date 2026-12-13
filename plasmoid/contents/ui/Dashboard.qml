@@ -1,8 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as QQC
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.components as PC
+import org.kde.plasma.extras as Extras
+import org.kde.plasma.plasmoid
 
-Rectangle {
+Extras.Representation {
     id: board
     required property var report
     required property bool failed
@@ -12,10 +15,11 @@ Rectangle {
     property string selected: ""
     property int hoverDay: -1
     readonly property var services: report?.services ?? []
-    readonly property color mint: "#71dfcb"
-    readonly property color soft: "#98a9b9"
-    readonly property var paletteList: ["#71dfcb", "#ffa581", "#91adff", "#d2daea", "#d5a4ff"]
-    readonly property var tags: [">_", "✳", "A", "O", "C"]
+    readonly property int gap: Kirigami.Units.smallSpacing
+    readonly property int margin: Kirigami.Units.largeSpacing + gap
+    readonly property int unit: Kirigami.Units.gridUnit
+    readonly property color accent: Kirigami.Theme.highlightColor
+    readonly property color soft: Qt.alpha(Kirigami.Theme.textColor, 0.76)
     readonly property var setup: ({
         codex: "Codex の次の利用時に制限枠を更新",
         claude: "Claude Code の statusLine に ai-usage claude-status を設定",
@@ -46,231 +50,224 @@ Rectangle {
     }
     function dateAt(i) { return report?.dates?.slice(-period)[i]?.substring(5).replace("-", "/") ?? "" }
     function stamp(t) { return Qt.formatDateTime(new Date(t*1000), "M/d HH:mm") }
-    function level(used) { return used >= 90 ? "#ff928d" : used >= 75 ? "#f4c179" : mint }
 
-    implicitWidth: 408
-    implicitHeight: 562
-    Layout.minimumWidth: 398
-    Layout.preferredWidth: implicitWidth
-    Layout.minimumHeight: 562
-    Layout.preferredHeight: implicitHeight
-    color: "#101720"
-    radius: 13
-    border.color: "#2b3845"
+    Layout.minimumWidth: 22 * unit
+    Layout.preferredWidth: 24 * unit
+    Layout.minimumHeight: 30 * unit
+    Layout.preferredHeight: 31 * unit
+    background: Rectangle { color: Kirigami.Theme.backgroundColor }
 
-    component Label: Text {
-        color: "#edf3f9"
-        font.pixelSize: 13
+    component Caption: PC.Label {
+        color: board.soft
+        font: Kirigami.Theme.smallFont
         textFormat: Text.PlainText
-        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
     }
 
-    RowLayout {
-        id: top
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
-        spacing: 8
-        OrbitMark {}
-        Label { text: "Orbit"; font.pixelSize: 19; font.weight: Font.DemiBold }
-        Label { text: "AI USAGE"; font.pixelSize: 10; font.letterSpacing: 1.1; color: soft; Layout.fillWidth: true }
-        Rectangle {
-            implicitWidth: 108
-            implicitHeight: 30
-            radius: 8
-            color: "#1b2631"
-            Row {
-                anchors.centerIn: parent
-                Repeater {
-                    model: [7,30]
-                    delegate: Rectangle {
-                        required property int modelData
-                        width: 51; height: 24; radius: 6
-                        color: board.period === modelData ? "#334758" : rangeMouse.containsMouse ? "#263543" : "transparent"
-                        Label {
-                            anchors.centerIn: parent
-                            font.pixelSize: 12
-                            color: board.period === modelData ? "#ffffff" : board.soft
-                            text: parent.modelData + "日"
-                        }
-                        MouseArea {
-                            id: rangeMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { board.hoverDay = -1; board.period = parent.modelData }
-                        }
-                    }
+    header: Extras.PlasmoidHeading {
+        leftPadding: board.margin
+        rightPadding: board.margin
+        topPadding: board.gap * 2
+        bottomPadding: board.gap * 2
+        contentItem: RowLayout {
+            Extras.Heading {
+                Layout.fillWidth: true
+                level: 2
+                text: Plasmoid.title
+                elide: Text.ElideRight
+            }
+            PC.TabBar {
+                Layout.preferredWidth: 6 * board.unit
+                onCurrentIndexChanged: {
+                    board.hoverDay = -1
+                    board.period = currentIndex === 1 ? 30 : 7
                 }
+                PC.TabButton { text: "7日" }
+                PC.TabButton { text: "30日" }
             }
         }
     }
 
-    Rectangle {
-        id: chart
-        anchors { top: top.bottom; topMargin: 14; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
-        height: 148
-        radius: 10
-        color: "#192530"
-        Label {
-            x: 14; y: 11
-            color: board.soft
-            text: (board.selected ? board.active[0]?.name ?? "" : "この端末") + "  /  " +
-                  (board.hoverDay < 0 ? "過去" + board.period + "日間" : board.dateAt(board.hoverDay))
-            font.pixelSize: 12
-        }
-        Row {
-            x: 13; y: 28; spacing: 7
-            Label {
-                id: number
+    contentItem: ColumnLayout {
+        spacing: board.gap
+        RowLayout {
+            Layout.leftMargin: board.margin
+            Layout.rightMargin: board.margin
+            Layout.topMargin: board.margin
+            spacing: board.gap
+            Extras.Heading {
+                level: 1
+                font.weight: Font.DemiBold
                 text: !board.hasData ? "—" : board.hoverDay < 0 ? board.amount(board.sum(board.daily)) :
                       board.daily[board.hoverDay].toLocaleString(Qt.locale("en_US"), "f", 0)
-                font.pixelSize: 29
-                font.weight: Font.DemiBold
             }
-            Label { text: "tokens"; color: board.soft; anchors.baseline: number.baseline }
+            Caption { text: "トークン" }
+            Caption {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                text: (board.selected ? board.active[0]?.name ?? "" : "この端末") + "  ·  " +
+                      (board.hoverDay < 0 ? "過去" + board.period + "日間" : board.dateAt(board.hoverDay))
+            }
         }
-        Row {
-            id: bars
-            x: 14; y: 70; width: parent.width-28; height: 49
+        Item {
+            id: plot
+            Layout.fillWidth: true
+            Layout.preferredHeight: board.unit * 4
+            Layout.leftMargin: board.margin
+            Layout.rightMargin: board.margin
+            Layout.topMargin: board.gap
             Repeater {
-                model: board.period
-                delegate: Item {
-                    id: bar
+                model: 3
+                delegate: Rectangle {
                     required property int index
-                    height: bars.height
-                    width: bars.width / board.period
-                    Rectangle {
-                        anchors.bottom: parent.bottom
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width * (board.period === 7 ? 0.78 : 0.72)
-                        height: Math.max(2, parent.height * (board.daily[bar.index] || 0) / Math.max(1, ...board.daily))
-                        radius: 3
-                        color: !board.daily[bar.index] ? "#40515f" : barMouse.containsMouse ? "#d5fcf1" :
-                               bar.index === board.peakIndex ? board.mint : "#508f97"
-                    }
-                    MouseArea {
-                        id: barMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: board.hoverDay = bar.index
-                        onExited: if (board.hoverDay === bar.index) board.hoverDay = -1
+                    width: plot.width
+                    height: 1
+                    y: Math.round(index * (plot.height - 1) / 2)
+                    color: Qt.alpha(Kirigami.Theme.textColor, index === 2 ? 0.23 : 0.1)
+                }
+            }
+            Row {
+                anchors.fill: parent
+                Repeater {
+                    model: board.period
+                    delegate: Item {
+                        id: bar
+                        required property int index
+                        width: plot.width / board.period
+                        height: plot.height
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: Math.round(parent.width * 0.7)
+                            height: Math.max(2, Math.round(parent.height * (board.daily[bar.index] || 0) /
+                                             Math.max(1, board.daily[board.peakIndex])))
+                            topLeftRadius: 2
+                            topRightRadius: 2
+                            color: !board.daily[bar.index] ? Qt.alpha(Kirigami.Theme.textColor, 0.25) :
+                                   Qt.alpha(board.accent, hover.hovered || bar.index === board.peakIndex ? 1 : 0.57)
+                        }
+                        HoverHandler {
+                            id: hover
+                            onHoveredChanged: {
+                                if (hovered) board.hoverDay = bar.index
+                                else if (board.hoverDay === bar.index) board.hoverDay = -1
+                            }
+                        }
                     }
                 }
             }
         }
-        Label { x: 14; y: 124; color: board.soft; text: board.dateAt(0); font.pixelSize: 11 }
-        Label { anchors.right: parent.right; anchors.rightMargin: 14; y: 124; color: board.soft; text: "今日"; font.pixelSize: 11 }
-    }
+        RowLayout {
+            Layout.leftMargin: board.margin
+            Layout.rightMargin: board.margin
+            Layout.bottomMargin: board.gap
+            Caption { Layout.fillWidth: true; text: board.dateAt(0) }
+            Caption { text: "今日" }
+        }
+        Kirigami.Separator { Layout.fillWidth: true }
+        RowLayout {
+            Layout.leftMargin: board.margin
+            Layout.rightMargin: board.margin + Kirigami.Units.iconSizes.small + board.gap
+            Caption { Layout.fillWidth: true; text: "サービスと残り枠" }
+            Caption { text: "トークン数" }
+        }
+        Flickable {
+            id: list
+            Layout.fillHeight: true
+            Layout.fillWidth: true
+            contentHeight: rows.height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            PC.ScrollBar.vertical: PC.ScrollBar {}
+            Column {
+                id: rows
+                width: list.width
+                Repeater {
+                    model: board.services
+                    delegate: Column {
+                        id: service
+                        required property var modelData
+                        readonly property bool open: board.selected === modelData.id
+                        readonly property var tight: modelData.meters.reduce((a,b) => !a || a.used < b.used ? b : a, null)
+                        width: rows.width
 
-    RowLayout {
-        id: heading
-        anchors { left: chart.left; right: chart.right; top: chart.bottom; topMargin: 13 }
-        Label { text: "サブスクリプション"; color: board.soft; font.pixelSize: 11; Layout.fillWidth: true }
-        Label { text: "残り枠   /   トークン"; color: board.soft; font.pixelSize: 11 }
-    }
-
-    Flickable {
-        id: list
-        anchors { top: heading.bottom; topMargin: 5; bottom: footer.top; bottomMargin: 6; left: chart.left; right: chart.right }
-        contentHeight: rows.height
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        QQC.ScrollBar.vertical: QQC.ScrollBar { policy: QQC.ScrollBar.AsNeeded }
-        Column {
-            id: rows
-            width: list.width
-            Repeater {
-                model: board.services
-                delegate: Rectangle {
-                    id: service
-                    required property var modelData
-                    required property int index
-                    readonly property bool open: board.selected === modelData.id
-                    readonly property var tight: modelData.meters.reduce((a,b) => !a || a.used < b.used ? b : a, null)
-                    width: rows.width
-                    height: 52 + (open ? details.height + 12 : 0)
-                    color: open ? "#202e3c" : selectMouse.containsMouse ? "#192530" : "transparent"
-                    radius: 8
-                    Rectangle {
-                        x: 5; y: 11; width: 30; height: 30; radius: 9
-                        color: Qt.alpha(board.paletteList[service.index], 0.13)
-                        Label {
-                            anchors.centerIn: parent
-                            text: board.tags[service.index]
-                            color: board.paletteList[service.index]
-                            font.pixelSize: service.index === 1 ? 21 : 15
-                            font.bold: true
-                        }
-                    }
-                    Label {
-                        x: 46; y: 6; height: 20
-                        text: service.modelData.name
-                        font.weight: Font.DemiBold
-                    }
-                    Label {
-                        anchors.right: parent.right; anchors.rightMargin: 9; y: 6; height: 20
-                        text: service.modelData.days.length ? board.amount(board.sum(service.modelData.days)) : "—"
-                        color: service.modelData.days.length ? "#edf3f9" : board.soft
-                    }
-                    Label {
-                        id: sub
-                        x: 46; y: 26; height: 19
-                        width: Math.min(implicitWidth, service.width - 146)
-                        elide: Text.ElideRight
-                        font.pixelSize: 11
-                        color: service.tight ? board.level(service.tight.used) : board.soft
-                        text: service.tight ? service.tight.label + "   " + Math.round(100-service.tight.used) + "%" :
-                              service.modelData.notice || (service.modelData.at ? "更新待ち" : "上限未取得")
-                    }
-                    Rectangle {
-                        visible: !!service.tight
-                        anchors { left: sub.right; leftMargin: 10; right: parent.right; rightMargin: 10 }
-                        y: 34; height: 4; radius: 2
-                        color: "#314250"
-                        Rectangle {
-                            width: parent.width * (1 - (service.tight?.used ?? 100)/100)
-                            height: 4; radius: 2
-                            color: sub.color
-                        }
-                    }
-                    MouseArea {
-                        id: selectMouse
-                        width: parent.width; height: 52
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            board.selected = service.open ? "" : service.modelData.id
-                            Qt.callLater(() => {
-                                list.contentY = service.open ? Math.min(service.y, Math.max(0, list.contentHeight - list.height)) : 0
-                            })
-                        }
-                    }
-                    Column {
-                        id: details
-                        visible: service.open
-                        x: 46; y: 51; width: parent.width-58; spacing: 5
-                        Repeater {
-                            model: service.modelData.meters
-                            delegate: Label {
-                                required property var modelData
-                                font.pixelSize: 12
-                                text: modelData.label + "   残り " + Math.round(100-modelData.used) + "%" +
-                                    (modelData.reset ? "    ·    " + board.stamp(modelData.reset) + " リセット" : "")
-                                width: details.width
-                                wrapMode: Text.Wrap
+                        PC.ItemDelegate {
+                            width: parent.width
+                            height: Math.max(2.8 * board.unit, implicitHeight)
+                            highlighted: service.open
+                            leftPadding: board.margin
+                            rightPadding: board.margin
+                            Accessible.name: service.modelData.name + " " + balance.text + " " + tokens.text
+                            onClicked: {
+                                board.selected = service.open ? "" : service.modelData.id
+                                Qt.callLater(() => {
+                                    list.contentY = service.open ? Math.min(service.y, Math.max(0, list.contentHeight - list.height)) : 0
+                                })
+                            }
+                            contentItem: RowLayout {
+                                spacing: board.gap
+                                ColumnLayout {
+                                    spacing: 0
+                                    Layout.fillWidth: true
+                                    PC.Label {
+                                        text: service.modelData.name
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+                                    RowLayout {
+                                        spacing: board.margin
+                                        Caption {
+                                            id: balance
+                                            Layout.maximumWidth: 9 * board.unit
+                                            text: service.tight ? service.tight.label + "   " + Math.round(100 - service.tight.used) + "%" :
+                                                  service.modelData.notice || (service.modelData.at ? "更新待ち" : "上限未取得")
+                                            color: (service.tight?.used ?? 0) >= 90 ? Kirigami.Theme.negativeTextColor : board.soft
+                                        }
+                                        PC.ProgressBar {
+                                            visible: !!service.tight
+                                            Layout.preferredWidth: 6 * board.unit
+                                            value: 1 - (service.tight?.used ?? 100) / 100
+                                        }
+                                    }
+                                }
+                                PC.Label {
+                                    id: tokens
+                                    text: service.modelData.days.length ? board.amount(board.sum(service.modelData.days)) : "—"
+                                    color: service.modelData.days.length ? Kirigami.Theme.textColor : board.soft
+                                }
+                                Kirigami.Icon {
+                                    source: service.open ? "arrow-down" : "arrow-right"
+                                    implicitWidth: Kirigami.Units.iconSizes.small
+                                    implicitHeight: implicitWidth
+                                    opacity: 0.7
+                                }
                             }
                         }
-                        Label {
-                            font.pixelSize: 11; color: board.soft; width: details.width; wrapMode: Text.Wrap
-                            text: service.modelData.notice || (!service.tight ? board.setup[service.modelData.id] :
-                                  "枠の取得  " + board.stamp(service.modelData.at))
-                        }
-                        Label {
-                            text: "公式ページを開く  ↗"
-                            color: board.mint
-                            font.pixelSize: 12
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
+                        ColumnLayout {
+                            visible: service.open
+                            x: board.margin * 2
+                            width: service.width - x * 2
+                            spacing: board.gap
+                            Repeater {
+                                model: service.modelData.meters
+                                delegate: PC.Label {
+                                    required property var modelData
+                                    text: modelData.label + "   残り " + Math.round(100 - modelData.used) + "%" +
+                                          (modelData.reset ? "    ·    " + board.stamp(modelData.reset) + " リセット" : "")
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                            Caption {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: service.modelData.notice || (!service.tight ? board.setup[service.modelData.id] :
+                                      "枠の取得  " + board.stamp(service.modelData.at))
+                            }
+                            PC.ToolButton {
+                                text: "公式ページを開く"
+                                icon.name: "external-link-symbolic"
                                 onClicked: Qt.openUrlExternally(board.urls[service.modelData.id])
                             }
                         }
@@ -279,34 +276,26 @@ Rectangle {
             }
         }
     }
-    RowLayout {
-        id: footer
-        anchors { bottom: parent.bottom; bottomMargin: 9; left: chart.left; right: chart.right }
-        Label {
-            Layout.fillWidth: true
-            font.pixelSize: 11
-            color: board.failed ? "#ff928d" : board.soft
-            text: board.loading ? "更新中…" : board.failed ? "更新できませんでした" :
-                  !board.report ? "読み込み中…" : "最終更新  " + board.stamp(board.report.at) +
-                  (board.services.some(s => s.notice) ? "    ·    一部未取得" : "")
-        }
-        QQC.Button {
-            id: refreshButton
-            text: "今すぐ更新"
-            enabled: !board.loading
-            implicitWidth: 100
-            implicitHeight: 28
-            onClicked: board.refreshRequested()
-            background: Rectangle {
-                radius: 7
-                color: refreshButton.down ? "#36535b" : refreshButton.hovered ? "#294449" : "#1e333a"
-                border.color: refreshButton.visualFocus ? board.mint : "transparent"
+
+    footer: Extras.PlasmoidHeading {
+        position: PC.ToolBar.Footer
+        leftPadding: board.margin
+        rightPadding: board.margin
+        topPadding: board.gap * 2
+        bottomPadding: board.gap * 2
+        contentItem: RowLayout {
+            Caption {
+                Layout.fillWidth: true
+                color: board.failed ? Kirigami.Theme.negativeTextColor : board.soft
+                text: board.loading ? "更新中…" : board.failed ? "更新できませんでした" :
+                      !board.report ? "読み込み中…" : "最終更新  " + board.stamp(board.report.at) +
+                      (board.services.some(s => s.notice) ? "    ·    一部未取得" : "")
             }
-            contentItem: Label {
-                horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 12
-                color: refreshButton.enabled ? board.mint : board.soft
-                text: "↻  " + refreshButton.text
+            PC.Button {
+                text: "今すぐ更新"
+                icon.name: "view-refresh"
+                enabled: !board.loading
+                onClicked: board.refreshRequested()
             }
         }
     }

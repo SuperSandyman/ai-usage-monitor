@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
+import org.kde.plasma.components as PC
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as Support
 import org.kde.kirigami as Kirigami
@@ -30,9 +31,10 @@ PlasmoidItem {
         return result
     }
     readonly property string remaining: tightest ? Math.round(100 - tightest.used) + "%" : "AI"
-    readonly property color accent: failed ? "#ec9193" : (tightest?.used ?? 0) >= 90 ? "#ffb27d" : "#71dfcb"
+    readonly property color statusColor: failed ? Kirigami.Theme.negativeTextColor :
+        (tightest?.used ?? 0) >= 90 ? Kirigami.Theme.neutralTextColor : Kirigami.Theme.textColor
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : compactRepresentation
-    toolTipMainText: "Orbit  ·  AI Usage"
+    toolTipMainText: Plasmoid.title
     toolTipSubText: failed ? "集計に失敗しました" : tightest ?
         tightest.name + "  ·  " + tightest.label + "  残り " + remaining : "トークン使用量を表示"
 
@@ -90,24 +92,26 @@ PlasmoidItem {
         onClicked: root.expanded = !root.expanded
         Rectangle {
             anchors.fill: parent
-            anchors.margins: 3
-            radius: 6
-            color: trigger.containsMouse || root.expanded ? "#227aafa9" : "transparent"
+            anchors.margins: Kirigami.Units.smallSpacing
+            radius: Kirigami.Units.cornerRadius
+            color: Qt.alpha(Kirigami.Theme.highlightColor, root.expanded ? 0.25 : trigger.containsMouse ? 0.15 : 0)
         }
         Row {
             id: compact
             anchors.centerIn: parent
-            spacing: 6
-            OrbitMark {
+            spacing: Kirigami.Units.smallSpacing
+            Kirigami.Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                ink: Kirigami.Theme.backgroundColor.hslLightness > 0.55 ? "#167369" : root.accent
+                source: "office-chart-bar-symbolic"
+                implicitWidth: Kirigami.Units.iconSizes.smallMedium
+                implicitHeight: implicitWidth
+                color: root.statusColor
+                isMask: true
             }
-            Text {
+            PC.Label {
                 visible: !trigger.vertical
                 anchors.verticalCenter: parent.verticalCenter
-                color: Kirigami.Theme.textColor
-                font.weight: Font.DemiBold
-                font.pixelSize: 13
+                color: root.statusColor
                 text: root.failed ? "!" : root.remaining
             }
         }

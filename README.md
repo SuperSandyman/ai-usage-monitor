@@ -1,8 +1,12 @@
-# Orbit • AI Usage
+# AI Usage Monitor
 
 KDE Plasma 6 のパネルから、AI サブスクリプションの残量とローカルのトークン使用量を確認するウィジェットです。
 
-![仮のデータを使った7日間の表示](docs/preview.png)
+Plasma の配色、フォント、ボタンと残量バーを使用します。以下はサンプルデータでの表示です。
+
+| Breeze Dark | Breeze Light |
+| --- | --- |
+| ![Breeze Dark の7日間表示](docs/preview.png) | ![Breeze Light の7日間表示](docs/preview-light.png) |
 
 パネルには取得できた枠のうち、残りの割合が最も少ないものを表示します。ポインターを重ねるとサービス名と対象の枠が分かります。
 
@@ -46,9 +50,9 @@ ai-usage connect cmd
 
 ## インストール
 
-NixOS、Home Manager、KDE Plasma 6 と Plasma5Support の executable データエンジンを使用します。Home Manager の imports にこのディレクトリの default.nix を追加してください。plasma-manager を使う場合は panel.nix を代わりに指定すると、次のPlasmaログイン時にタスクマネージャーがある各パネルに一度だけ追加します。手動での追加は「ウィジェットを追加」から Orbit を選びます。
+NixOS、Home Manager、KDE Plasma 6 と Plasma5Support の executable データエンジンを使用します。Home Manager の imports にこのディレクトリの default.nix を追加してください。plasma-manager を使う場合は panel.nix を代わりに指定すると、次のPlasmaログイン時にタスクマネージャーがある各パネルに一度だけ追加します。手動での追加は「ウィジェットを追加」から AI Usage Monitor を選びます。
 
-T14 の dotfiles には local/orbit-ai-usage/panel.nix を条件付きで読み込む設定があります。以下はその構成用のインストールと更新手順です。
+T14 の dotfiles には local/ai-usage-monitor/panel.nix を条件付きで読み込む設定があります。以下はその構成用のインストールと更新手順です。
 
 ```sh
 ./install-dotfiles.sh "$HOME/develop/dotfiles"
