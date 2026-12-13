@@ -125,6 +125,8 @@ def request_limits(key):
             "cmd": ("api.commandcode.ai", "/v1/billing/credits"),
         }[key]
         token = (CONFIG / (key + ".key")).read_text().strip()
+        if not token:
+            raise ValueError("Empty API key")
         connection = http.client.HTTPSConnection(host, timeout=6)
         try:
             connection.request("GET", url, headers={"Authorization": "Bearer " + token})
@@ -300,7 +302,7 @@ def opencode(path, start):
     return days
 
 
-def collect(now):
+def collect(now, *, force=False):
     today = dt.date.fromtimestamp(now)
     dates = [(today - dt.timedelta(days=i)).isoformat() for i in reversed(range(30))]
     start = int(dt.datetime.fromisoformat(dates[0]).timestamp())
@@ -344,7 +346,7 @@ def collect(now):
             if enabled:
                 file = CACHE / (key + ".json")
                 quota = read(file)
-                if now - quota.get("checked", 0) >= 300:
+                if force or now - quota.get("checked", 0) >= 300:
                     try:
                         meters = request_limits(key)
                         if not meters:
@@ -405,16 +407,26 @@ def main():
         raise SystemExit(
             "ai-usage [--refresh | claude-status | connect go | connect cmd]"
         )
-    # One scan for all panels, even when several monitors wake up together.
+    print(json.dumps(summary(force="--refresh" in sys.argv)))
+
+
+def slot(timestamp):
+    local = dt.datetime.fromtimestamp(timestamp)
+    return local.date(), local.hour // 6
+
+
+def summary(*, force=False):
+    # All panels share the first successful scan in each local six-hour slot.
     with (CACHE / "lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         now = int(time.time())
         path = CACHE / "summary.json"
         data = read(path)
-        if not 0 <= now - data.get("at", 0) < 45 or "--refresh" in sys.argv:
-            data = collect(now)
+        at = data.get("at", 0)
+        if force or not at or at > now or slot(now) != slot(at):
+            data = collect(now, force=force)
             write(path, data)
-        print(json.dumps(data))
+        return data
 
 
 if __name__ == "__main__":

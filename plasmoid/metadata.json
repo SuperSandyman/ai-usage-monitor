@@ -4,7 +4,7 @@
         "Name": "Orbit • AI Usage",
         "Description": "AI サブスクリプションの残量と、この端末のトークン使用履歴",
         "Id": "dev.sandyman.aiusage",
-        "Version": "1.0.0",
+        "Version": "1.1.0",
         "Icon": "office-chart-bar",
         "Category": "System Information",
         "License": "MIT"

@@ -194,3 +194,25 @@ class UsageTest(unittest.TestCase):
                 self.assertTrue(data["notice"])
                 self.assertEqual(data["meters"][0]["used"], 10)
             req.assert_called_once()
+
+    def test_daily_slots_shared_between_panels_and_manual_override(self):
+        midnight = int(dt.datetime.combine(dt.date.today(), dt.time()).timestamp())
+        with patch("usage.time.time") as clock, patch("usage.collect") as collect:
+            collect.side_effect = lambda now, force: {"at": now}
+            for hour in [0, 6, 12, 18, 24]:
+                clock.return_value = midnight + hour * 3600
+                first = usage.summary()
+                clock.return_value += 59
+                self.assertEqual(usage.summary(), first)
+            self.assertEqual(collect.call_count, 5)
+            self.assertNotEqual(usage.summary(force=True), first)
+            collect.assert_called_with(clock.return_value, force=True)
+
+    def test_manual_refresh_rechecks_even_recent_limits(self):
+        (self.root / "go.key").touch()
+        with patch("usage.shutil.which", return_value=None), patch(
+            "usage.request_limits", return_value=[usage.meter("5h", 30)]
+        ) as req:
+            usage.collect(self.now)
+            usage.collect(self.now + 1, force=True)
+            self.assertEqual(req.call_count, 2)

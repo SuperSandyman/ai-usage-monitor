@@ -7,7 +7,17 @@ import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
     id: root
-    property var report: null
+    property var snapshot: null
+    property bool loading: false
+    property double now: Date.now()
+    // Expire old allowances without making a network request.
+    readonly property var report: {
+        if (!snapshot) return null
+        const seconds = now / 1000
+        return { at: snapshot.at, dates: snapshot.dates, services: snapshot.services.map(s =>
+            Object.assign({}, s, {meters: s.meters.filter(m =>
+                m.reset ? m.reset > seconds : seconds - s.at < 900) })) }
+    }
     property bool failed: false
     readonly property var tightest: {
         let result = null
@@ -26,18 +36,44 @@ PlasmoidItem {
     toolTipSubText: failed ? "集計に失敗しました" : tightest ?
         tightest.name + "  ·  " + tightest.label + "  残り " + remaining : "トークン使用量を表示"
 
+    function refresh(force) {
+        if (loading) return
+        loading = true
+        source.connectSource("@collector@" + (force ? " --refresh" : ""))
+    }
+
+    function slot(ms) {
+        const d = new Date(ms)
+        return d.setHours(Math.floor(d.getHours()/6)*6, 0, 0, 0)
+    }
+
+    Component.onCompleted: refresh(false)
+    // Pick up a manual refresh from another monitor via the shared cache.
+    onExpandedChanged: if (expanded && snapshot) refresh(false)
+    Timer {
+        interval: 60000
+        repeat: true
+        running: true
+        onTriggered: {
+            const current = Date.now()
+            const changed = root.slot(current) !== root.slot(root.now)
+            root.now = current
+            if (changed) root.refresh(false)
+        }
+    }
     Support.DataSource {
         id: source
         engine: "executable"
-        interval: 60000
-        connectedSources: ["@collector@"]
         onNewData: (name, data) => {
+            source.disconnectSource(name)
             try {
                 const result = JSON.parse(data.stdout)
                 if (!Array.isArray(result.services)) throw new Error()
-                root.report = result
+                root.now = Date.now()
+                root.snapshot = result
                 root.failed = false
             } catch (e) { root.failed = true }
+            root.loading = false
         }
     }
 
@@ -79,5 +115,7 @@ PlasmoidItem {
     fullRepresentation: Dashboard {
         report: root.report
         failed: root.failed
+        loading: root.loading
+        onRefreshRequested: root.refresh(true)
     }
 }

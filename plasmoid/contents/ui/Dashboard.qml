@@ -6,6 +6,8 @@ Rectangle {
     id: board
     required property var report
     required property bool failed
+    required property bool loading
+    signal refreshRequested()
     property int period: 7
     property string selected: ""
     property int hoverDay: -1
@@ -47,10 +49,10 @@ Rectangle {
     function level(used) { return used >= 90 ? "#ff928d" : used >= 75 ? "#f4c179" : mint }
 
     implicitWidth: 408
-    implicitHeight: 548
+    implicitHeight: 562
     Layout.minimumWidth: 398
     Layout.preferredWidth: implicitWidth
-    Layout.minimumHeight: 548
+    Layout.minimumHeight: 562
     Layout.preferredHeight: implicitHeight
     color: "#101720"
     radius: 13
@@ -277,11 +279,35 @@ Rectangle {
             }
         }
     }
-    Label {
+    RowLayout {
         id: footer
-        anchors { bottom: parent.bottom; bottomMargin: 12; left: chart.left }
-        font.pixelSize: 11; color: board.failed ? "#ff928d" : board.soft
-        text: board.failed ? "集計エラー" : !report ? "集計中…" :
-            "集計  " + Qt.formatTime(new Date(report.at*1000), "HH:mm") + "    ·    行を選択して詳細を表示"
+        anchors { bottom: parent.bottom; bottomMargin: 9; left: chart.left; right: chart.right }
+        Label {
+            Layout.fillWidth: true
+            font.pixelSize: 11
+            color: board.failed ? "#ff928d" : board.soft
+            text: board.loading ? "更新中…" : board.failed ? "更新できませんでした" :
+                  !board.report ? "読み込み中…" : "最終更新  " + board.stamp(board.report.at) +
+                  (board.services.some(s => s.notice) ? "    ·    一部未取得" : "")
+        }
+        QQC.Button {
+            id: refreshButton
+            text: "今すぐ更新"
+            enabled: !board.loading
+            implicitWidth: 100
+            implicitHeight: 28
+            onClicked: board.refreshRequested()
+            background: Rectangle {
+                radius: 7
+                color: refreshButton.down ? "#36535b" : refreshButton.hovered ? "#294449" : "#1e333a"
+                border.color: refreshButton.visualFocus ? board.mint : "transparent"
+            }
+            contentItem: Label {
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 12
+                color: refreshButton.enabled ? board.mint : board.soft
+                text: "↻  " + refreshButton.text
+            }
+        }
     }
 }
