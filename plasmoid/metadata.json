@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Name": "Orbit • AI Usage",
+        "Description": "AI サブスクリプションの残量と、この端末のトークン使用履歴",
+        "Id": "dev.sandyman.aiusage",
+        "Version": "1.0.0",
+        "Icon": "office-chart-bar",
+        "Category": "System Information",
+        "License": "MIT"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
